@@ -309,7 +309,7 @@ Restrict access to authorized local clients.
 - Only the Victure PC530 with firmware 1.2.2 has been verified.
 - Initial camera pairing is not implemented.
 - Complete cloud-independent initial provisioning is not supported.
-- Cold boot with all camera WAN access blocked remains unverified.
+- Offline cold boot requires the optional Standalone deployment.
 - Motion detection is not implemented.
 - Two-way audio is not implemented.
 - Recovery after camera restart may take several minutes.
@@ -346,3 +346,18 @@ Third-party components retain their respective licenses.
 
 No vendor application, SDK library, private credentials
 or packet captures are distributed with this project.
+
+## Standalone mode (v0.2.0)
+
+An optional local bootstrap emulator replaces the
+original remote Global API and Getsrv services.
+
+This enables previously provisioned cameras to operate
+with their WAN access blocked.
+
+- [Standalone installation](docs/standalone.md)
+- [Local DNS configuration](docs/dns-configuration.md)
+- [Router and firewall configuration](docs/router-configuration.md)
+
+The standard deployment remains available without
+the bootstrap container.

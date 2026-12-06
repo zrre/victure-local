@@ -1,0 +1,82 @@
+services:
+  bootstrap:
+    build:
+      context: ./bootstrap
+      dockerfile: Dockerfile
+      additional_contexts:
+        bridge_source: ./bridge/app
+
+    image: victure-local/bootstrap:0.2.0
+
+    restart: unless-stopped
+    init: true
+
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+
+    environment:
+      VICTURE_CAMERA_IP: "${VICTURE_CAMERA_IP:?Set camera IP}"
+      VICTURE_RPC_SUFFIX_FILE: /app/rpc-suffix.bin
+      TZ: "${TZ:-UTC}"
+
+    volumes:
+      - type: bind
+        source: ./private/bootstrap
+        target: /app/private
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: ./private/rpc-suffix.bin
+        target: /app/rpc-suffix.bin
+        read_only: true
+        bind:
+          create_host_path: false
+
+    networks:
+      bootstrap_lan:
+        ipv4_address: "${BOOTSTRAP_IP:?Set bootstrap IP}"
+
+    read_only: true
+
+    tmpfs:
+      - /tmp
+
+    cap_drop:
+      - ALL
+
+    cap_add:
+      - NET_BIND_SERVICE
+
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      test: ["CMD", "python", "/app/health.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  bootstrap_lan:
+    driver: macvlan
+
+    driver_opts:
+      parent: "${BOOTSTRAP_INTERFACE:?Set network interface}"
+      macvlan_mode: bridge
+
+    ipam:
+      config:
+        - subnet: "${BOOTSTRAP_SUBNET:?Set LAN subnet}"
+          gateway: "${BOOTSTRAP_GATEWAY:?Set LAN gateway}"
+          ip_range: "${BOOTSTRAP_IP_RANGE:?Set bootstrap IP range}"
