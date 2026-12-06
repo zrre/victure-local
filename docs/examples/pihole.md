@@ -66,3 +66,27 @@ It does not replace router-level WAN filtering.
 
 IPv4 and IPv6 Internet access must be considered
 when isolating the camera.
+
+## Allowlist bootstrap hostnames
+
+If the camera belongs to a dedicated filtering group,
+add the following domains as exact allow entries:
+
+- global.govicture.com
+- eup2p01.govicture.com
+
+Assign these entries to the camera's group.
+
+A conflicting deny rule or blocklist may cause the
+camera to receive 0.0.0.0 even when a local DNS
+record exists.
+
+After changing DNS settings, reload the Pi-hole resolver.
+
+For Docker deployments:
+
+    docker exec pihole pihole reloaddns
+
+Check the Pi-hole query log for the camera itself.
+A successful DNS lookup from another client does not
+guarantee that the camera receives the same response.
