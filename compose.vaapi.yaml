@@ -1,0 +1,7 @@
+services:
+  go2rtc:
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+
+    environment:
+      GO2RTC_H264_SOURCE: "ffmpeg:camera#video=h264#audio=copy#hardware=vaapi"

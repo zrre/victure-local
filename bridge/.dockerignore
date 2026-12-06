@@ -1,0 +1,15 @@
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.so
+**/*.log
+**/*.pcap*
+**/*.pem
+**/*.key
+**/*.crt
+**/.env*
+**/private
+**/secrets
+**/native
+**/.git
+**/.DS_Store

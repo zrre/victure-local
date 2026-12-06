@@ -1,0 +1,84 @@
+rest_command:
+  victure_ptz:
+    url: !secret victure_ptz_url
+    method: POST
+    headers:
+      Authorization: !secret victure_auth
+    content_type: "application/json"
+    payload: >-
+      {
+        "direction": "{{ direction }}",
+        "duration": {{ duration | default(0.35) | float }}
+      }
+    timeout: 5
+
+  victure_ir:
+    url: !secret victure_ir_url
+    method: POST
+    headers:
+      Authorization: !secret victure_auth
+    content_type: "application/json"
+    payload: >-
+      {"mode": "{{ mode }}"}
+    timeout: 5
+
+rest:
+  - resource: !secret victure_health_url
+    headers:
+      Authorization: !secret victure_auth
+    scan_interval: 30
+    timeout: 5
+
+    sensor:
+      - name: "Victure Camera Status"
+        unique_id: victure_camera_status
+        value_template: "{{ value_json.status }}"
+        json_attributes:
+          - uptime_seconds
+          - video
+          - audio
+          - heartbeat
+
+template:
+  - binary_sensor:
+      - name: "Victure Camera Online"
+        unique_id: victure_camera_online
+        device_class: connectivity
+        state: >
+          {{ is_state('sensor.victure_camera_status', 'healthy') }}
+
+  - sensor:
+      - name: "Victure Camera Uptime"
+        unique_id: victure_camera_uptime
+        unit_of_measurement: "s"
+        device_class: duration
+        state: >
+          {{ state_attr('sensor.victure_camera_status',
+                        'uptime_seconds') }}
+        availability: >
+          {{ has_value('sensor.victure_camera_status') }}
+
+      - name: "Victure Camera Heartbeat Age"
+        unique_id: victure_camera_heartbeat_age
+        unit_of_measurement: "s"
+        state: >
+          {{ (state_attr('sensor.victure_camera_status',
+                         'heartbeat') or {}).get('last_seen_seconds') }}
+        availability: >
+          {{ has_value('sensor.victure_camera_status') }}
+
+      - name: "Victure Camera Video Packets"
+        unique_id: victure_camera_video_packets
+        state: >
+          {{ (state_attr('sensor.victure_camera_status',
+                         'video') or {}).get('packets') }}
+        availability: >
+          {{ has_value('sensor.victure_camera_status') }}
+
+      - name: "Victure Camera Audio Packets"
+        unique_id: victure_camera_audio_packets
+        state: >
+          {{ (state_attr('sensor.victure_camera_status',
+                         'audio') or {}).get('packets') }}
+        availability: >
+          {{ has_value('sensor.victure_camera_status') }}

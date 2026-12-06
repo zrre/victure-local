@@ -1,0 +1,40 @@
+# Credentials and private configuration
+.env
+.env.*
+!.env.example
+private/
+secrets/
+*.pem
+*.key
+*.crt
+
+# Native binaries
+*.so
+*.dylib
+*.dll
+
+# Captures and diagnostic data
+*.pcap*
+*.pcapng
+*.mitm
+*.har
+*.log
+research/
+monitoring/
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# IDE and OS
+.DS_Store
+.idea/
+.vscode/
+
+# Home Assistant private configuration
+secrets.yaml
+!secrets.example.yaml
+.storage/

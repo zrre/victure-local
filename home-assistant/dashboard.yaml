@@ -1,0 +1,62 @@
+type: grid
+cards:
+  - type: heading
+    heading: Victure Camera
+    icon: mdi:cctv
+    heading_style: title
+    badges:
+      - type: entity
+        entity: binary_sensor.victure_camera_online
+        show_state: true
+        show_icon: true
+
+  - type: custom:webrtc-camera
+    url: camera_h264
+    mode: webrtc,mse,hls
+    media: video,audio
+    muted: true
+    ui: true
+
+    ptz:
+      opacity: 0.85
+      service: rest_command.victure_ptz
+      data_up:
+        direction: up
+        duration: 0.35
+      data_down:
+        direction: down
+        duration: 0.35
+      data_left:
+        direction: left
+        duration: 0.35
+      data_right:
+        direction: right
+        duration: 0.35
+
+    shortcuts:
+      - name: Day
+        icon: mdi:white-balance-sunny
+        service: rest_command.victure_ir
+        service_data:
+          mode: day
+
+      - name: Night
+        icon: mdi:weather-night
+        service: rest_command.victure_ir
+        service_data:
+          mode: night
+
+      - name: Auto
+        icon: mdi:brightness-auto
+        service: rest_command.victure_ir
+        service_data:
+          mode: auto
+
+  - type: entities
+    title: Camera diagnostics
+    entities:
+      - sensor.victure_camera_status
+      - sensor.victure_camera_uptime
+      - sensor.victure_camera_heartbeat_age
+      - sensor.victure_camera_video_packets
+      - sensor.victure_camera_audio_packets

@@ -1,0 +1,20 @@
+api:
+  listen: ":1984"
+  username: "${GO2RTC_USERNAME}"
+  password: "${GO2RTC_API_PASSWORD}"
+  local_auth: true
+
+rtsp:
+  listen: ":8554"
+  username: "${GO2RTC_USERNAME}"
+  password: "${GO2RTC_RTSP_PASSWORD}"
+
+webrtc:
+  listen: ":8555"
+  candidates:
+    - "${VICTURE_LOCAL_IP}:8555"
+
+streams:
+  camera:
+  camera_h264:
+    - "${GO2RTC_H264_SOURCE}"

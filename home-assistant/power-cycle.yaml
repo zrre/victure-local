@@ -1,0 +1,31 @@
+automation:
+  - id: victure_camera_power_cycle
+    alias: "Victure - Power Cycle"
+    description: "Optional automatic Victure camera recovery"
+
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret victure_recovery_webhook
+        allowed_methods:
+          - POST
+        local_only: true
+
+    conditions: []
+
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: !secret victure_power_switch
+
+      - delay:
+          seconds: 30
+
+      - action: switch.turn_on
+        target:
+          entity_id: !secret victure_power_switch
+
+      - delay:
+          minutes: 15
+
+    mode: single
+    max_exceeded: silent
