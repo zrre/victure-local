@@ -1,5 +1,7 @@
 # Victure Local
 
+[![Tests](https://github.com/zrre/victure-local/actions/workflows/tests.yaml/badge.svg)](https://github.com/zrre/victure-local/actions/workflows/tests.yaml)
+
 Local streaming and Home Assistant integration for Victure IP cameras,
 without camera firmware modifications or a vendor SDK runtime dependency.
 
@@ -361,3 +363,27 @@ with their WAN access blocked.
 
 The standard deployment remains available without
 the bootstrap container.
+
+## Development and testing
+
+Python 3.11 is required for local development and testing.
+The current Twofish dependency is not compatible with
+Python 3.12 or newer because it uses the removed imp module.
+
+Create a virtual environment and install the test dependencies:
+
+```bash
+python3.11 -m venv .venv-tests
+source .venv-tests/bin/activate
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests -v
+```
+
+The test suite does not require a physical camera,
+vendor SDK, private credentials or an RPC suffix file.
+
+Tests cover configuration, logging, payload generation,
+protobuf serialization, Twofish RPC encryption and
+fragmented protocol frames.
+
+GitHub Actions runs the test suite on pushes and pull requests.
