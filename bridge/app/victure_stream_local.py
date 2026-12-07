@@ -11,6 +11,7 @@ from itertools import count
 from victure_transport_local import open_local
 from victure_protocol import VictureProtocol
 from victure_config import load_config
+from victure_crypto import load_rpc_suffix
 
 
 def control_packet(command, sequence, payload=b""):
@@ -166,6 +167,7 @@ def main(config):
 
 def run_forever():
     config = load_config()
+    load_rpc_suffix()
     delay = 2
 
     print("Victure Local v0.2.1 starting")
