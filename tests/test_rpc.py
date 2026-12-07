@@ -176,7 +176,7 @@ class RPCFrameTests(unittest.TestCase):
 
     def test_incomplete_frame(self):
         with self.assertRaises(ValueError):
-            unpack_rpc_fields(b"\\x00\\x00")
+            unpack_rpc_fields(bytes(2))
 
     def test_invalid_length(self):
         for raw in (
