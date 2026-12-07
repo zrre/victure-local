@@ -26,7 +26,8 @@ IR_MODES = {
 
 class CameraControl:
 
-    def __init__(self, send):
+    def __init__(self, send, require_audio=True):
+        self.require_audio = require_audio
         self.send = send
         self.queue = Queue(maxsize=4)
         self.stop_at = None
@@ -56,6 +57,18 @@ class CameraControl:
                 self.stats[key]["packets"] += 1
                 self.stats[key]["last"] = time.monotonic()
 
+    def check_video_timeout(self, timeout=20):
+        with self.stats_lock:
+            last = self.stats["video"]["last"]
+
+        if last is None:
+            last = self.started
+
+        if time.monotonic() - last > timeout:
+            raise ConnectionError(
+                f"No video received for {timeout} seconds"
+            )
+
     def health(self):
         with self.stats_lock:
             now = time.monotonic()
@@ -75,9 +88,16 @@ class CameraControl:
                     "healthy": age is not None and age < 15,
                 }
 
+        required = ["video", "heartbeat"]
+
+        if self.require_audio:
+            required.append("audio")
+
+        result["audio_required"] = self.require_audio
+
         result["status"] = (
             "healthy"
-            if all(result[k]["healthy"] for k in self.stats)
+            if all(result[k]["healthy"] for k in required)
             else "degraded"
         )
 
@@ -137,7 +157,10 @@ def control_api(sock, packet_builder, sequence, config):
             packet_builder(command, next(sequence), payload)
         )
 
-    controls = CameraControl(send)
+    controls = CameraControl(
+        send,
+        require_audio=config.get("require_audio", True),
+    )
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10
@@ -162,6 +185,9 @@ def control_api(sock, packet_builder, sequence, config):
         def do_GET(self):
             if not self.authorized():
                 return self.reply(401, {"error": "Unauthorized"})
+
+            if self.path == "/status":
+                return self.reply(200, controls.health())
 
             if self.path == "/health":
                 status = controls.health()

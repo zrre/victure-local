@@ -83,5 +83,25 @@ class ConfigTests(unittest.TestCase):
                 api_port()
 
 
+
+    def test_audio_required_default(self):
+        with patch.dict(os.environ):
+            os.environ.pop("VICTURE_REQUIRE_AUDIO", None)
+            self.assertTrue(self.load()["require_audio"])
+
+    def test_audio_optional(self):
+        with patch.dict(os.environ, {
+            "VICTURE_REQUIRE_AUDIO": "false"
+        }):
+            self.assertFalse(self.load()["require_audio"])
+
+    def test_invalid_audio_requirement(self):
+        with patch.dict(os.environ, {
+            "VICTURE_REQUIRE_AUDIO": "invalid"
+        }):
+            with self.assertRaises(ValueError):
+                self.load()
+
+
 if __name__ == "__main__":
     unittest.main()

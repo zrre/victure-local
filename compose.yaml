@@ -27,6 +27,7 @@ services:
 
       API_BIND: "${VICTURE_LOCAL_IP}"
       API_PORT: "${API_PORT:-8765}"
+      VICTURE_REQUIRE_AUDIO: "${VICTURE_REQUIRE_AUDIO:-true}"
 
       RTSP_URL: "rtsp://${GO2RTC_USERNAME:-victure}:${GO2RTC_RTSP_PASSWORD:?Set RTSP password}@${VICTURE_LOCAL_IP}:8554/camera"
 
