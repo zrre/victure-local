@@ -23,7 +23,7 @@ rest_command:
     timeout: 5
 
 rest:
-  - resource: !secret victure_health_url
+  - resource: !secret victure_status_url
     headers:
       Authorization: !secret victure_auth
     scan_interval: 30
@@ -35,6 +35,9 @@ rest:
         value_template: "{{ value_json.status }}"
         json_attributes:
           - uptime_seconds
+          - bridge_uptime_seconds
+          - session_connected
+          - audio_required
           - video
           - audio
           - heartbeat
@@ -44,6 +47,9 @@ template:
       - name: "Victure Camera Online"
         unique_id: victure_camera_online
         device_class: connectivity
+        availability: >
+          {{ states('sensor.victure_camera_status')
+             in ['healthy', 'degraded', 'offline'] }}
         state: >
           {{ is_state('sensor.victure_camera_status', 'healthy') }}
 
