@@ -38,3 +38,5 @@ __pycache__/
 secrets.yaml
 !secrets.example.yaml
 .storage/
+
+.venv-tests/
