@@ -46,7 +46,7 @@ def running():
     ) == "true"
 
 
-def healthy():
+def probe_status():
     try:
         output = docker(
             "exec", CONTAINER,
@@ -56,12 +56,36 @@ def healthy():
 
         data = json.loads(output)
 
-        # The bridge applies the configured health policy,
-        # including optional audio health checks.
-        return data.get("status") == "healthy"
+        if isinstance(data, dict):
+            if data.get("status") == "healthy":
+                return "healthy"
 
-    except Exception:
-        return False
+    except subprocess.CalledProcessError as exc:
+        # The CLI exits with code 1 for HTTP 503.
+        # Only accept an explicit camera status from the API.
+        header, _, body = (exc.stdout or "").partition("\n")
+
+        if exc.returncode == 1 and header.strip() == "HTTP 503":
+            try:
+                data = json.loads(body)
+
+                if isinstance(data, dict):
+                    status = data.get("status")
+
+                    if status in ("offline", "degraded"):
+                        return status
+
+            except (ValueError, TypeError):
+                pass
+
+    except (subprocess.SubprocessError, OSError, ValueError, TypeError):
+        pass
+
+    return "unknown"
+
+
+def healthy():
+    return probe_status() == "healthy"
 
 
 def wait_healthy(seconds):
@@ -131,7 +155,14 @@ def main():
         mark_healthy(state)
         return
 
-    if healthy():
+    status = probe_status()
+
+    if status == "unknown":
+        log.warning("Camera status unknown; recovery skipped")
+        mark_healthy(state)
+        return
+
+    if status == "healthy":
         if state["bad_since"]:
             log.info("Camera healthy again")
             mark_healthy(state)
@@ -169,6 +200,23 @@ def main():
             "Soft recovery error: %s",
             type(exc).__name__
         )
+        return
+
+    # Reconfirm camera failure before cutting its power.
+    if not running():
+        mark_healthy(state)
+        return
+
+    status = probe_status()
+
+    if status == "healthy":
+        mark_healthy(state)
+        return
+
+    if status not in ("offline", "degraded"):
+        log.warning("Camera status unknown; hard recovery skipped")
+        mark_healthy(state)
+        return
 
     # Persistent hard recovery rate limit.
     now = time.time()

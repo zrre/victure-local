@@ -1,4 +1,5 @@
 import json
+import subprocess
 import os
 import sys
 import tempfile
@@ -50,6 +51,55 @@ class RecoveryHealthTests(unittest.TestCase):
             self.assertFalse(watchdog.healthy())
 
 
+
+    def probe_error(self, output, code=1):
+        error = subprocess.CalledProcessError(
+            code, ["docker", "exec"], output=output
+        )
+
+        with patch.object(
+            watchdog, "docker", side_effect=error
+        ):
+            return watchdog.probe_status()
+
+    def test_explicit_offline_response(self):
+        self.assertEqual(
+            self.probe_error('HTTP 503\n{"status": "offline"}'),
+            "offline",
+        )
+
+    def test_explicit_degraded_response(self):
+        self.assertEqual(
+            self.probe_error('HTTP 503\n{"status": "degraded"}'),
+            "degraded",
+        )
+
+    def test_unauthorized_response(self):
+        self.assertEqual(
+            self.probe_error('HTTP 401\n{"error": "Unauthorized"}'),
+            "unknown",
+        )
+
+    def test_invalid_503_response(self):
+        self.assertEqual(
+            self.probe_error("HTTP 503\ninvalid json"),
+            "unknown",
+        )
+
+    def test_docker_exec_failure(self):
+        self.assertEqual(
+            self.probe_error("Container is not running"),
+            "unknown",
+        )
+
+    def test_api_timeout(self):
+        with patch.object(
+            watchdog, "docker",
+            side_effect=subprocess.TimeoutExpired("docker", 10),
+        ):
+            self.assertEqual(watchdog.probe_status(), "unknown")
+
+
 class RecoveryTests(unittest.TestCase):
 
     def setUp(self):
@@ -64,7 +114,7 @@ class RecoveryTests(unittest.TestCase):
         self.mock("time.sleep")
         self.docker = self.mock("docker")
         self.running = self.mock("running", return_value=True)
-        self.healthy = self.mock("healthy", return_value=False)
+        self.status = self.mock("probe_status", return_value="offline")
         self.wait = self.mock("wait_healthy")
         self.power_cycle = self.mock("power_cycle")
 
@@ -112,7 +162,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_camera_recovers_without_intervention(self):
         self.state(bad_since=self.now - 30)
-        self.healthy.return_value = True
+        self.status.return_value = "healthy"
 
         watchdog.main()
 
@@ -230,6 +280,52 @@ class RecoveryTests(unittest.TestCase):
         self.assertTrue(
             watchdog.load_state()["pending_start"]
         )
+
+
+
+    def test_unknown_status_skips_recovery(self):
+        self.prolonged_failure()
+        self.status.return_value = "unknown"
+
+        watchdog.main()
+
+        self.docker.assert_not_called()
+        self.power_cycle.assert_not_called()
+
+        self.assertEqual(
+            watchdog.load_state()["bad_since"], 0
+        )
+
+    def test_unknown_status_after_soft_recovery(self):
+        self.prolonged_failure()
+        self.status.side_effect = ["offline", "unknown"]
+        self.wait.return_value = False
+
+        watchdog.main()
+
+        self.assertEqual(self.docker.call_count, 1)
+        self.power_cycle.assert_not_called()
+
+    def test_soft_restart_failure_skips_hard_recovery(self):
+        self.prolonged_failure()
+        self.docker.side_effect = subprocess.CalledProcessError(
+            1, ["docker", "restart"]
+        )
+
+        watchdog.main()
+
+        self.assertEqual(self.docker.call_count, 1)
+        self.power_cycle.assert_not_called()
+
+    def test_camera_recovers_before_hard_recovery(self):
+        self.prolonged_failure()
+        self.status.side_effect = ["offline", "healthy"]
+        self.wait.return_value = False
+
+        watchdog.main()
+
+        self.assertEqual(self.docker.call_count, 1)
+        self.power_cycle.assert_not_called()
 
 
 if __name__ == "__main__":

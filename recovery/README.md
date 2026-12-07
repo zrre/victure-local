@@ -117,3 +117,16 @@ untrusted network.
 
 Do not configure multiple independent power-cycle
 watchdogs for the same camera.
+
+## Recovery safety checks
+
+Recovery requires an explicit offline or degraded status
+from the authenticated bridge API.
+
+Authentication errors, API timeouts, invalid responses
+and Docker execution failures are treated as unknown
+camera status and do not trigger camera recovery.
+
+Before hard recovery, the watchdog checks camera status
+again. A failed Docker restart does not trigger a
+camera power cycle.
