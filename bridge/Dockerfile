@@ -1,6 +1,6 @@
 FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 
-FROM python:3.11.18-slim-trixie AS builder
+FROM python:3.15.2-slim-trixie AS builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -15,7 +15,7 @@ RUN pip wheel \
 COPY app/victure_enet.c /tmp/victure_enet.c
 RUN gcc -O2 -Wall -Wextra -fPIC -shared -o /tmp/libvicture_enet.so /tmp/victure_enet.c -lenet
 
-FROM python:3.11.18-slim-trixie
+FROM python:3.15.2-slim-trixie
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libenet7 \
