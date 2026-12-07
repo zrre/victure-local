@@ -1,5 +1,8 @@
 from queue import Full
-from victure_control_v4 import control_api
+from victure_control_v4 import (
+    control_api,
+    persistent_control_api,
+)
 from victure_rtsp import rtsp_output
 import socket
 import struct
@@ -43,7 +46,7 @@ def receive_frames(sock, parser, seconds, heartbeat=None):
         yield from parser.feed(data)
 
 
-def main(config):
+def main(config, api=None):
     uid = config["uid"].encode()
     uuid = config["uuid"].encode()
     secret = config["secret"].encode()
@@ -113,8 +116,16 @@ def main(config):
 
         counts = Counter()
 
+        session_context = (
+            api.session(sock, control_packet, sequence)
+            if api is not None
+            else control_api(
+                sock, control_packet, sequence, config
+            )
+        )
+
         try:
-            with rtsp_output() as (video, audio), control_api(sock, control_packet, sequence, config) as controls:
+            with rtsp_output() as (video, audio), session_context as controls:
 
 
                 def tick():
@@ -169,21 +180,22 @@ def run_forever():
     print("Automatic reconnect enabled")
     print("Video watchdog enabled: 20 seconds")
 
-    while True:
-        started = time.monotonic()
+    with persistent_control_api(config) as api:
+        while True:
+            started = time.monotonic()
 
-        try:
-            main(config)
+            try:
+                main(config, api)
 
-        except (OSError, RuntimeError, ValueError, Full) as exc:
-            print(f"Session failed: {exc!r}")
+            except (OSError, RuntimeError, ValueError, Full) as exc:
+                print(f"Session failed: {exc!r}")
 
-        if time.monotonic() - started >= 60:
-            delay = 2
+            if time.monotonic() - started >= 60:
+                delay = 2
 
-        print(f"Reconnecting in {delay} seconds")
-        time.sleep(delay)
-        delay = min(delay * 2, 60)
+            print(f"Reconnecting in {delay} seconds")
+            time.sleep(delay)
+            delay = min(delay * 2, 60)
 
 
 if __name__ == "__main__":

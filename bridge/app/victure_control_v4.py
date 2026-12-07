@@ -149,18 +149,82 @@ class CameraControl:
             self.ir(value)
 
 
-@contextmanager
-def control_api(sock, packet_builder, sequence, config):
+class ControlSessions:
+    def __init__(self, config):
+        self.config = config
+        self.lock = threading.Lock()
+        self.current = None
+        self.started = time.monotonic()
 
-    def send(command, payload):
-        sock.sendall(
-            packet_builder(command, next(sequence), payload)
+    def health(self):
+        with self.lock:
+            if self.current is not None:
+                result = self.current.health()
+                result["session_connected"] = True
+            else:
+                result = {
+                    "status": "offline",
+                    "uptime_seconds": 0,
+                    "session_connected": False,
+                    "audio_required": self.config.get(
+                        "require_audio", True
+                    ),
+                }
+
+                for key in ("video", "audio", "heartbeat"):
+                    result[key] = {
+                        "packets": 0,
+                        "last_seen_seconds": None,
+                        "healthy": False,
+                    }
+
+            result["bridge_uptime_seconds"] = round(
+                time.monotonic() - self.started, 1
+            )
+
+            return result
+
+    def enqueue(self, command):
+        with self.lock:
+            if self.current is None:
+                return False
+
+            self.current.queue.put_nowait(command)
+            return True
+
+    @contextmanager
+    def session(self, sock, packet_builder, sequence):
+        def send(command, payload):
+            sock.sendall(
+                packet_builder(command, next(sequence), payload)
+            )
+
+        controls = CameraControl(
+            send,
+            require_audio=self.config.get("require_audio", True),
         )
 
-    controls = CameraControl(
-        send,
-        require_audio=config.get("require_audio", True),
-    )
+        with self.lock:
+            if self.current is not None:
+                raise RuntimeError("Camera session already active")
+
+            self.current = controls
+
+        try:
+            yield controls
+        finally:
+            with self.lock:
+                self.current = None
+
+            try:
+                controls.stop()
+            except OSError:
+                pass
+
+
+@contextmanager
+def persistent_control_api(config):
+    sessions = ControlSessions(config)
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10
@@ -186,11 +250,14 @@ def control_api(sock, packet_builder, sequence, config):
             if not self.authorized():
                 return self.reply(401, {"error": "Unauthorized"})
 
+            if self.path == "/live":
+                return self.reply(200, {"status": "alive"})
+
             if self.path == "/status":
-                return self.reply(200, controls.health())
+                return self.reply(200, sessions.health())
 
             if self.path == "/health":
-                status = controls.health()
+                status = sessions.health()
 
                 code = (
                     200 if status["status"] == "healthy"
@@ -240,9 +307,14 @@ def control_api(sock, packet_builder, sequence, config):
                 else:
                     return self.reply(404, {"error": "Not found"})
 
-                controls.queue.put_nowait(
+                queued = sessions.enqueue(
                     (action, value, duration, time.monotonic() + 2)
                 )
+
+                if not queued:
+                    return self.reply(
+                        503, {"error": "Camera offline"}
+                    )
 
                 self.reply(202, {
                     "status": "queued",
@@ -270,13 +342,18 @@ def control_api(sock, packet_builder, sequence, config):
     print(f"Camera Control API: http://{api_bind()}:{api_port()}")
 
     try:
-        yield controls
-
+        yield sessions
     finally:
         server.shutdown()
         server.server_close()
+        thread.join()
 
-        try:
-            controls.stop()
-        except OSError:
-            pass
+
+@contextmanager
+def control_api(sock, packet_builder, sequence, config):
+    # Compatibility wrapper for single-session callers.
+    with persistent_control_api(config) as sessions:
+        with sessions.session(
+            sock, packet_builder, sequence
+        ) as controls:
+            yield controls
