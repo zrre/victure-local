@@ -116,13 +116,9 @@ def main(config):
         try:
             with rtsp_output() as (video, audio), control_api(sock, control_packet, sequence, config) as controls:
 
-                last_media = time.monotonic()
 
                 def tick():
-                    if time.monotonic() - last_media > 20:
-                        raise ConnectionError(
-                            "No media received for 20 seconds"
-                        )
+                    controls.check_video_timeout()
 
                     controls.tick()
                     heartbeat()
@@ -139,7 +135,6 @@ def main(config):
                         )
 
                     elif frame["type"] == "media":
-                        last_media = time.monotonic()
                         codec = frame["codec"]
                         counts[codec] += 1
 
@@ -172,7 +167,7 @@ def run_forever():
 
     print("Victure Local v0.2.1 starting")
     print("Automatic reconnect enabled")
-    print("Media watchdog enabled: 20 seconds")
+    print("Video watchdog enabled: 20 seconds")
 
     while True:
         started = time.monotonic()
