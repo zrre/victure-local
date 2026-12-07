@@ -1,0 +1,15 @@
+[Unit]
+Description=Victure Camera Recovery Watchdog
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/victure-recovery.env
+ExecStart=/usr/bin/python3 /usr/local/lib/victure-recovery/watchdog.py
+StateDirectory=victure-recovery
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=8min

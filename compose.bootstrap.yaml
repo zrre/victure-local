@@ -6,7 +6,7 @@ services:
       additional_contexts:
         bridge_source: ./bridge/app
 
-    image: victure-local/bootstrap:0.2.1
+    image: victure-local/bootstrap:0.3.0
 
     restart: unless-stopped
     init: true

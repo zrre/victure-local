@@ -176,7 +176,7 @@ def run_forever():
     load_rpc_suffix()
     delay = 2
 
-    print("Victure Local v0.2.1 starting")
+    print("Victure Local v0.3.0 starting")
     print("Automatic reconnect enabled")
     print("Video watchdog enabled: 20 seconds")
 

@@ -405,3 +405,11 @@ protobuf serialization, Twofish RPC encryption and
 fragmented protocol frames.
 
 GitHub Actions runs the test suite on pushes and pull requests.
+
+## Automatic camera recovery
+
+An optional systemd watchdog provides additional recovery
+for prolonged camera outages, including bridge restarts
+and Home Assistant-controlled power cycling.
+
+See [Recovery watchdog documentation](recovery/README.md).
