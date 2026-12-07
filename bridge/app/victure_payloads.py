@@ -13,6 +13,10 @@ def build_live_payload():
 
 
 def build_heartbeat_payload():
+    # The tested PC530 heartbeat payload contains an inner
+    # control header. The streaming layer wraps this 104-byte
+    # payload in an outer control packet.
+    # Preserve this wire format for firmware compatibility.
     return (
         struct.pack(">I", 104)
         + PROTOCOL_MAGIC

@@ -140,6 +140,7 @@ def control_api(sock, packet_builder, sequence, config):
     controls = CameraControl(send)
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10
 
         def reply(self, status, data):
             body = json.dumps(data).encode()

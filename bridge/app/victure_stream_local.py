@@ -51,6 +51,8 @@ def main(config):
         raise ValueError("Missing credentials")
 
     live_parameters = bytes.fromhex(config["live_payload"])
+    # This payload intentionally contains an inner control
+    # header and must remain wrapped by control_packet().
     heartbeat_payload = bytes.fromhex(config["heartbeat_payload"])
 
     with open_local(config) as sock:
@@ -166,7 +168,7 @@ def run_forever():
     config = load_config()
     delay = 2
 
-    print("Victure V2.0.0 LAN-only starting")
+    print("Victure Local v0.2.1 starting")
     print("Automatic reconnect enabled")
     print("Media watchdog enabled: 20 seconds")
 
