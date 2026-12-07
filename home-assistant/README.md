@@ -132,8 +132,25 @@ The health endpoint monitors incoming media and heartbeat
 packets. It does not independently verify video playback
 in the browser.
 
-The Home Assistant REST sensor may become unavailable
-when the bridge returns an HTTP 503 response.
+The Home Assistant REST sensor uses the authenticated
+/status endpoint, which remains available during camera
+reconnection attempts.
+
+Camera status values:
+
+- healthy: required media and heartbeat checks pass.
+- degraded: a session exists but health checks fail.
+- offline: no active camera session.
+
+Home Assistant reports unavailable when the bridge API
+cannot be reached.
+
+Existing installations must update their package and add
+victure_status_url to secrets.yaml, pointing to /status
+instead of /health.
+
+The /health endpoint retains HTTP 200/503 semantics for
+Docker health checks and external recovery services.
 
 For playback issues, test the camera_h264 stream
 in the go2rtc web interface.

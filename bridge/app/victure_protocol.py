@@ -1,5 +1,7 @@
 import struct
 
+PROTOCOL_MAGIC = bytes.fromhex("89abcdef113c2b1a")
+
 
 class VictureProtocol:
     MAX_FRAME_SIZE = 16 * 1024 * 1024
@@ -36,7 +38,7 @@ class VictureProtocol:
             "raw": frame,
         }
 
-        if len(frame) >= 20 and frame[4:8] == bytes.fromhex("89abcdef"):
+        if len(frame) >= 20 and frame[4:8] == PROTOCOL_MAGIC[:4]:
             result["type"] = "control"
             result["command"] = hex(
                 int.from_bytes(frame[14:16], "little")

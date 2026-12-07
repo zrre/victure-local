@@ -1,5 +1,7 @@
 # Victure Local
 
+[![Tests](https://github.com/zrre/victure-local/actions/workflows/tests.yaml/badge.svg)](https://github.com/zrre/victure-local/actions/workflows/tests.yaml)
+
 Local streaming and Home Assistant integration for Victure IP cameras,
 without camera firmware modifications or a vendor SDK runtime dependency.
 
@@ -163,6 +165,7 @@ Edit .env and configure the following variables:
 | LOCAL_UID | Linux user ID |
 | LOCAL_GID | Linux group ID |
 | API_PORT | Camera control API port |
+| VICTURE_REQUIRE_AUDIO | Require audio for healthy status (default: true) |
 | GO2RTC_USERNAME | go2rtc username |
 | GO2RTC_API_PASSWORD | go2rtc HTTP API password |
 | GO2RTC_RTSP_PASSWORD | RTSP password |
@@ -270,10 +273,27 @@ The repository includes:
 The bridge automatically attempts to reconnect after
 a camera communication failure.
 
-A media watchdog detects stalled incoming streams.
+A video watchdog detects stalled video streams.
 
-The authenticated health endpoint reports camera session
-availability and incoming media and heartbeat freshness.
+The authenticated HTTP API remains available during
+camera reconnect attempts.
+
+| Endpoint | Purpose |
+|----------|---------|
+| GET /health | Readiness check (HTTP 200 or 503) |
+| GET /status | Camera and bridge status (HTTP 200) |
+| GET /live | HTTP API liveness |
+| POST /ptz | Pan and tilt controls |
+| POST /ir | Infrared controls |
+
+All endpoints require Bearer authentication.
+
+Set VICTURE_REQUIRE_AUDIO=false when audio packets should
+not be required for a healthy status. This setting does
+not disable audio streaming.
+
+The video watchdog reconnects when video packets stop
+arriving for more than 20 seconds, even if audio continues.
 
 Health monitoring does not independently verify end-to-end
 video playback in a client.
@@ -361,3 +381,35 @@ with their WAN access blocked.
 
 The standard deployment remains available without
 the bootstrap container.
+
+## Development and testing
+
+Python 3.11 is required for local development and testing.
+The current Twofish dependency is not compatible with
+Python 3.12 or newer because it uses the removed imp module.
+
+Create a virtual environment and install the test dependencies:
+
+```bash
+python3.11 -m venv .venv-tests
+source .venv-tests/bin/activate
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests -v
+```
+
+The test suite does not require a physical camera,
+vendor SDK, private credentials or an RPC suffix file.
+
+Tests cover configuration, logging, payload generation,
+protobuf serialization, Twofish RPC encryption and
+fragmented protocol frames.
+
+GitHub Actions runs the test suite on pushes and pull requests.
+
+## Automatic camera recovery
+
+An optional systemd watchdog provides additional recovery
+for prolonged camera outages, including bridge restarts
+and Home Assistant-controlled power cycling.
+
+See [Recovery watchdog documentation](recovery/README.md).

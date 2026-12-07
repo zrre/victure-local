@@ -6,7 +6,7 @@ services:
       additional_contexts:
         bridge_source: ./bridge/app
 
-    image: victure-local/bootstrap:0.2.0
+    image: victure-local/bootstrap:0.3.0
 
     restart: unless-stopped
     init: true
@@ -45,8 +45,6 @@ services:
     cap_drop:
       - ALL
 
-    cap_add:
-      - NET_BIND_SERVICE
 
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"

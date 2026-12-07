@@ -1,3 +1,6 @@
+import struct
+
+
 def read_varint(data, pos):
     value = 0
 
@@ -95,8 +98,33 @@ def encode_protobuf(fields):
     return bytes(result)
 
 
+def as_dict(fields):
+    return {tag: value for tag, wire, value in fields}
+
+
+def wrap_rpc(body):
+    return struct.pack(">I", len(body) + 4) + body
+
+
+def pack_rpc(fields):
+    return wrap_rpc(encode_protobuf(fields))
+
+
+def unpack_rpc_fields(raw):
+    if len(raw) < 4:
+        raise ValueError("Incomplete RPC frame")
+
+    if struct.unpack_from(">I", raw)[0] != len(raw):
+        raise ValueError("Invalid RPC frame length")
+
+    return parse_protobuf(raw[4:])
+
+
+def unpack_rpc(raw):
+    return as_dict(unpack_rpc_fields(raw))
+
+
 def build_rpc(method, sequence, fields):
-    import struct
     from victure_crypto import encrypt_rpc
 
     plaintext = encode_protobuf(fields)
@@ -116,4 +144,4 @@ def build_rpc(method, sequence, fields):
         (14, 0, 0),
     ])
 
-    return struct.pack(">I", len(body) + 4) + body
+    return wrap_rpc(body)

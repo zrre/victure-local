@@ -39,6 +39,17 @@ def load_config():
         if len(bytes.fromhex(config[key])) != size:
             raise ValueError(f"Invalid payload: {key}")
 
+    require_audio = os.environ.get(
+        "VICTURE_REQUIRE_AUDIO", "true"
+    ).strip().lower()
+
+    if require_audio not in ("true", "false"):
+        raise ValueError(
+            "VICTURE_REQUIRE_AUDIO must be true or false"
+        )
+
+    config["require_audio"] = require_audio == "true"
+
     return config
 
 

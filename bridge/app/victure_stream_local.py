@@ -1,5 +1,8 @@
 from queue import Full
-from victure_control_v4 import control_api
+from victure_control_v4 import (
+    control_api,
+    persistent_control_api,
+)
 from victure_rtsp import rtsp_output
 import socket
 import struct
@@ -9,14 +12,15 @@ from collections import Counter
 from itertools import count
 
 from victure_transport_local import open_local
-from victure_protocol import VictureProtocol
+from victure_protocol import VictureProtocol, PROTOCOL_MAGIC
 from victure_config import load_config
+from victure_crypto import load_rpc_suffix
 
 
 def control_packet(command, sequence, payload=b""):
     return (
         struct.pack(">I", 20 + len(payload))
-        + bytes.fromhex("89abcdef113c2b1a")
+        + PROTOCOL_MAGIC
         + b"\x50\x00"
         + struct.pack("<H", command)
         + struct.pack(">I", sequence)
@@ -42,7 +46,7 @@ def receive_frames(sock, parser, seconds, heartbeat=None):
         yield from parser.feed(data)
 
 
-def main(config):
+def main(config, api=None):
     uid = config["uid"].encode()
     uuid = config["uuid"].encode()
     secret = config["secret"].encode()
@@ -51,6 +55,8 @@ def main(config):
         raise ValueError("Missing credentials")
 
     live_parameters = bytes.fromhex(config["live_payload"])
+    # This payload intentionally contains an inner control
+    # header and must remain wrapped by control_packet().
     heartbeat_payload = bytes.fromhex(config["heartbeat_payload"])
 
     with open_local(config) as sock:
@@ -110,16 +116,20 @@ def main(config):
 
         counts = Counter()
 
-        try:
-            with rtsp_output() as (video, audio), control_api(sock, control_packet, sequence, config) as controls:
+        session_context = (
+            api.session(sock, control_packet, sequence)
+            if api is not None
+            else control_api(
+                sock, control_packet, sequence, config
+            )
+        )
 
-                last_media = time.monotonic()
+        try:
+            with rtsp_output() as (video, audio), session_context as controls:
+
 
                 def tick():
-                    if time.monotonic() - last_media > 20:
-                        raise ConnectionError(
-                            "No media received for 20 seconds"
-                        )
+                    controls.check_video_timeout()
 
                     controls.tick()
                     heartbeat()
@@ -136,7 +146,6 @@ def main(config):
                         )
 
                     elif frame["type"] == "media":
-                        last_media = time.monotonic()
                         codec = frame["codec"]
                         counts[codec] += 1
 
@@ -164,27 +173,29 @@ def main(config):
 
 def run_forever():
     config = load_config()
+    load_rpc_suffix()
     delay = 2
 
-    print("Victure V2.0.0 LAN-only starting")
+    print("Victure Local v0.3.0 starting")
     print("Automatic reconnect enabled")
-    print("Media watchdog enabled: 20 seconds")
+    print("Video watchdog enabled: 20 seconds")
 
-    while True:
-        started = time.monotonic()
+    with persistent_control_api(config) as api:
+        while True:
+            started = time.monotonic()
 
-        try:
-            main(config)
+            try:
+                main(config, api)
 
-        except (OSError, RuntimeError, ValueError, Full) as exc:
-            print(f"Session failed: {exc!r}")
+            except (OSError, RuntimeError, ValueError, Full) as exc:
+                print(f"Session failed: {exc!r}")
 
-        if time.monotonic() - started >= 60:
-            delay = 2
+            if time.monotonic() - started >= 60:
+                delay = 2
 
-        print(f"Reconnecting in {delay} seconds")
-        time.sleep(delay)
-        delay = min(delay * 2, 60)
+            print(f"Reconnecting in {delay} seconds")
+            time.sleep(delay)
+            delay = min(delay * 2, 60)
 
 
 if __name__ == "__main__":

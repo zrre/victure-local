@@ -112,7 +112,10 @@ With optional Intel VAAPI:
 
 View bootstrap logs:
 
-    docker compose logs -f bootstrap
+    docker compose \
+      -f compose.yaml \
+      -f compose.bootstrap.yaml \
+      logs -f bootstrap
 
 ## 5. Configure DNS
 
@@ -151,8 +154,15 @@ Offline camera operation and cold boot were demonstrated
 with a Victure PC530 running firmware 1.2.2 in the original
 standalone deployment.
 
-The updated SDK-free bootstrap packaging and setup
-utility have not yet been independently deployment-tested.
+The SDK-free bootstrap deployment has been validated
+on the reference PC530 camera with WAN access blocked.
+
+Automatic session recovery has been observed during
+extended operation without external power cycling.
+
+The automated PCAP template extraction utility remains
+experimental and has not yet been validated against
+a real capture.
 
 Initial camera pairing without the original application
 is outside the scope of this release.

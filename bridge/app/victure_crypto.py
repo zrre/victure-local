@@ -1,22 +1,36 @@
 import hashlib
 import os
 from pathlib import Path
+from functools import lru_cache
 from twofish import Twofish
 
-suffix_path = Path(
-    os.environ.get(
+@lru_cache(maxsize=1)
+def load_rpc_suffix():
+    path = Path(os.environ.get(
         "VICTURE_RPC_SUFFIX_FILE",
         "/app/private/rpc-suffix.bin"
-    )
-)
+    ))
 
-suffix = suffix_path.read_bytes()
+    data = path.read_bytes()
 
-if not suffix:
-    raise ValueError("Empty RPC suffix")
+    if not data:
+        raise ValueError("Empty RPC suffix")
+
+    return data
 
 
-def decrypt_rpc(method, sequence, ciphertext):
+def resolve_suffix(suffix):
+    if suffix is None:
+        return load_rpc_suffix()
+
+    if not suffix:
+        raise ValueError("Empty RPC suffix")
+
+    return suffix
+
+
+def decrypt_rpc(method, sequence, ciphertext, *, suffix=None):
+    suffix = resolve_suffix(suffix)
     if not ciphertext or len(ciphertext) % 16:
         raise ValueError("Invalid ciphertext length")
 
@@ -46,7 +60,8 @@ def decrypt_rpc(method, sequence, ciphertext):
     return plaintext[:-padding]
 
 
-def encrypt_rpc(method, sequence, plaintext):
+def encrypt_rpc(method, sequence, plaintext, *, suffix=None):
+    suffix = resolve_suffix(suffix)
     material = (
         method
         + str(sequence).encode()

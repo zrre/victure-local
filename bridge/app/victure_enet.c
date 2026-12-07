@@ -54,11 +54,14 @@ void *vl_open(const char *local_ip, uint16_t local_port,
             
             enet_peer_timeout(s->peer, 32, 15000, 30000);
 
-            fprintf(stderr,
-                "ENet timeout: limit=%u min=%u max=%u\n",
-                s->peer->timeoutLimit,
-                s->peer->timeoutMinimum,
-                s->peer->timeoutMaximum);
+            const char *debug = getenv("VICTURE_ENET_DEBUG");
+            if (debug && strcmp(debug, "true") == 0) {
+                fprintf(stderr,
+                    "ENet timeout: limit=%u min=%u max=%u\n",
+                    s->peer->timeoutLimit,
+                    s->peer->timeoutMinimum,
+                    s->peer->timeoutMaximum);
+            }
 
             s->connected = 1;
             return s;
