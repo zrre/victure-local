@@ -9,7 +9,7 @@ from collections import Counter
 from itertools import count
 
 from victure_transport_local import open_local
-from victure_protocol import VictureProtocol
+from victure_protocol import VictureProtocol, PROTOCOL_MAGIC
 from victure_config import load_config
 from victure_crypto import load_rpc_suffix
 
@@ -17,7 +17,7 @@ from victure_crypto import load_rpc_suffix
 def control_packet(command, sequence, payload=b""):
     return (
         struct.pack(">I", 20 + len(payload))
-        + bytes.fromhex("89abcdef113c2b1a")
+        + PROTOCOL_MAGIC
         + b"\x50\x00"
         + struct.pack("<H", command)
         + struct.pack(">I", sequence)

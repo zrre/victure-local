@@ -6,26 +6,22 @@ import math
 import os
 import secrets
 import socket
-import struct
 import time
 from pathlib import Path
 
-from victure_rpc import encode_protobuf, parse_protobuf, build_rpc
+from victure_rpc import (
+    encode_protobuf,
+    parse_protobuf,
+    build_rpc,
+    as_dict,
+    unpack_rpc,
+    wrap_rpc,
+)
 from victure_crypto import decrypt_rpc
 
 
 def fields(data):
-    return {t: v for t, w, v in parse_protobuf(data)}
-
-
-def unpack_rpc(data):
-    if len(data) < 4 or struct.unpack_from('>I', data)[0] != len(data):
-        raise ValueError('Invalid RPC length')
-    return fields(data[4:])
-
-
-def wrap_rpc(header):
-    return struct.pack('>I', len(header) + 4) + header
+    return as_dict(parse_protobuf(data))
 
 
 def discover(camera_ip, local_ip, uuid, discovery_port):

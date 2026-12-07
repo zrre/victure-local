@@ -12,6 +12,11 @@ from victure_rpc import (
     encode_varint,
     parse_protobuf,
     encode_protobuf,
+    as_dict,
+    wrap_rpc,
+    pack_rpc,
+    unpack_rpc,
+    unpack_rpc_fields,
 )
 
 
@@ -117,6 +122,71 @@ class ProtobufTests(unittest.TestCase):
     def test_unsupported_wire_type(self):
         with self.assertRaises(ValueError):
             parse_protobuf(b"\x0b")
+
+
+
+class RPCFrameTests(unittest.TestCase):
+
+    def test_known_framed_vector(self):
+        fields = [
+            (1, 0, 150),
+            (2, 2, b"test"),
+        ]
+
+        expected = bytes.fromhex(
+            "0000000d089601120474657374"
+        )
+
+        self.assertEqual(pack_rpc(fields), expected)
+        self.assertEqual(unpack_rpc_fields(expected), fields)
+        self.assertEqual(
+            unpack_rpc(expected),
+            {1: 150, 2: b"test"}
+        )
+
+    def test_wrap_rpc(self):
+        self.assertEqual(
+            wrap_rpc(b"abc"),
+            bytes.fromhex("00000007616263")
+        )
+
+    def test_empty_frame(self):
+        self.assertEqual(pack_rpc([]), bytes.fromhex("00000004"))
+        self.assertEqual(unpack_rpc_fields(pack_rpc([])), [])
+
+    def test_repeated_fields_preserved(self):
+        fields = [
+            (1, 2, b"first"),
+            (2, 0, 42),
+            (1, 2, b"second"),
+        ]
+
+        self.assertEqual(
+            unpack_rpc_fields(pack_rpc(fields)),
+            fields
+        )
+
+    def test_dictionary_last_value_wins(self):
+        fields = [
+            (1, 2, b"first"),
+            (1, 2, b"second"),
+        ]
+
+        self.assertEqual(as_dict(fields), {1: b"second"})
+
+    def test_incomplete_frame(self):
+        with self.assertRaises(ValueError):
+            unpack_rpc_fields(b"\\x00\\x00")
+
+    def test_invalid_length(self):
+        for raw in (
+            bytes.fromhex("00000003"),
+            bytes.fromhex("00000008"),
+            bytes.fromhex("00000004616263"),
+        ):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    unpack_rpc_fields(raw)
 
 
 if __name__ == "__main__":

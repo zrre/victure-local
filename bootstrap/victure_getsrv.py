@@ -6,31 +6,17 @@ import json
 import os
 from pathlib import Path
 
-from victure_rpc import parse_protobuf, encode_protobuf
+from victure_rpc import (
+    parse_protobuf,
+    as_dict,
+    pack_rpc,
+    unpack_rpc_fields,
+)
 from victure_crypto import decrypt_rpc, encrypt_rpc
 
 CAMERA_IP = os.environ["VICTURE_CAMERA_IP"]
 PORT = 9000
 METHOD = b"Getsrv"
-
-
-def as_dict(fields):
-    return {field: value for field, wire, value in fields}
-
-
-def unpack(raw):
-    if len(raw) < 4:
-        raise ValueError("Incomplete RPC frame")
-
-    if struct.unpack(">I", raw[:4])[0] != len(raw):
-        raise ValueError("Invalid RPC frame length")
-
-    return parse_protobuf(raw[4:])
-
-
-def pack(fields):
-    body = encode_protobuf(fields)
-    return struct.pack(">I", len(body) + 4) + body
 
 
 def load_template(path):
@@ -40,7 +26,7 @@ def load_template(path):
     camera_id = bytes.fromhex(data["camera_id_hex"])
     if len(camera_id) != 32:
         raise ValueError("Invalid camera identity length")
-    fields = unpack(bytes.fromhex(data["response_frame_hex"]))
+    fields = unpack_rpc_fields(bytes.fromhex(data["response_frame_hex"]))
     outer = as_dict(fields)
     if outer.get(4) != METHOD or outer.get(6) != 0 or outer.get(8) != 1:
         raise ValueError("Invalid Getsrv response template")
@@ -77,7 +63,7 @@ def build_response(sequence, template):
 
         response_fields.append((field, wire, value))
 
-    return pack(response_fields)
+    return pack_rpc(response_fields)
 
 
 class GetsrvHandler(socketserver.BaseRequestHandler):
@@ -101,7 +87,7 @@ class GetsrvHandler(socketserver.BaseRequestHandler):
                 self.request, length - 4
             )
 
-            outer = as_dict(unpack(raw))
+            outer = as_dict(unpack_rpc_fields(raw))
 
             if outer.get(4) != METHOD:
                 raise ValueError("Unsupported RPC method")
@@ -170,7 +156,7 @@ if __name__ == "__main__":
         test_sequence, template
     )
 
-    outer = as_dict(unpack(response))
+    outer = as_dict(unpack_rpc_fields(response))
 
     assert outer[5] == test_sequence
     assert decrypt_rpc(

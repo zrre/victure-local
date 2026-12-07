@@ -52,7 +52,7 @@ def read_frames(packets):
 
 
 def extract_template(pcap, camera_ip):
-    from victure_rpc import parse_protobuf
+    from victure_rpc import parse_protobuf, unpack_rpc_fields, as_dict
     from victure_crypto import decrypt_rpc
 
     display_filter = (
@@ -101,11 +101,7 @@ def extract_template(pcap, camera_ip):
     for (stream, source), packets in streams.items():
         for frame in read_frames(packets):
             try:
-                outer = {
-                    field: value
-                    for field, wire, value
-                    in parse_protobuf(frame[4:])
-                }
+                outer = as_dict(unpack_rpc_fields(frame))
 
                 if outer.get(4) != METHOD:
                     continue

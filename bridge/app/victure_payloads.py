@@ -2,7 +2,7 @@
 
 import struct
 
-PROTOCOL_MAGIC = bytes.fromhex("89abcdef113c2b1a")
+from victure_protocol import PROTOCOL_MAGIC
 
 
 def build_live_payload():
