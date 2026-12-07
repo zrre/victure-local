@@ -1,4 +1,4 @@
-FROM python:3.11.18-slim-trixie AS builder
+FROM python:3.15.2-slim-trixie AS builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
@@ -7,7 +7,7 @@ RUN apt-get update \
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir twofish==0.3.0
 
-FROM python:3.11.18-slim-trixie
+FROM python:3.15.2-slim-trixie
 
 COPY --from=builder /opt/venv /opt/venv
 
